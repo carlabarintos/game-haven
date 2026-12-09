@@ -1,5 +1,6 @@
 import AppTrackingTransparency
 import GoogleMobileAds
+import UIKit
 import UserMessagingPlatform
 
 /// AdMob, in the order Google requires: consent form, then Apple's tracking prompt, then the ads SDK.
@@ -32,8 +33,10 @@ final class Ads: NSObject, FullScreenContentDelegate {
         } catch {
             print("Consent error: \(error)")  // the SDK falls back to the last stored consent
         }
-        guard ConsentInformation.shared.canRequestAds else { return }
+        // Apple's prompt comes even if Google's step failed, and only once the app is active: iOS skips it silently before then.
+        while await UIApplication.shared.applicationState != .active { try? await Task.sleep(for: .milliseconds(100)) }
         _ = await ATTrackingManager.requestTrackingAuthorization()
+        guard ConsentInformation.shared.canRequestAds else { return }
         await MobileAds.shared.start()
         canRequest = true
         await loadInterstitial()
